@@ -418,23 +418,43 @@ with other styles, the `dict-lookup-fold' style is tried first."
               (cons 'dict-lookup-fold completion-styles))))
        ,@body)))
 
+(defun dict-lookup--sort-by-match (input words)
+  "Put WORDS equal to INPUT first, then those starting with it.
+Case is ignored, and so are accents when `dict-lookup-fold-diacritics'
+is non-nil.  WORDS keep their alphabetical order within each group."
+  (let ((input (string-trim input)))
+    (if (string-empty-p input)
+        words
+      (let* ((regexp (if dict-lookup-fold-diacritics
+                         (char-fold-to-regexp input)
+                       (regexp-quote input)))
+             (prefix (concat "\\`\\(?:" regexp "\\)"))
+             (exact (concat prefix "\\'"))
+             (case-fold-search t)
+             exacts prefixed rest)
+        (dolist (word words)
+          (cond ((string-match-p exact word) (push word exacts))
+                ((string-match-p prefix word) (push word prefixed))
+                (t (push word rest))))
+        (nconc (nreverse exacts) (nreverse prefixed) (nreverse rest))))))
+
 (defun dict-lookup--read-word ()
-  "Read a headword, offering every dictionary entry for completion."
-  (let ((default (dict-lookup--word-at-point))
-        (words (dict-lookup-headwords))
-        (prompt "Look up: "))
+  "Read a headword, offering every dictionary entry for completion.
+Matches equal to the input come first, then those starting with it."
+  (let* ((default (dict-lookup--word-at-point))
+         (words (dict-lookup-headwords))
+         (sort (lambda (matches)
+                 (dict-lookup--sort-by-match
+                  (minibuffer-contents-no-properties) matches)))
+         (table (lambda (string pred action)
+                  (if (eq action 'metadata)
+                      `(metadata (category . dict-word)
+                                 (display-sort-function . ,sort)
+                                 (cycle-sort-function . ,sort))
+                    (complete-with-action action words string pred)))))
     (dict-lookup--with-folding
-     (if (fboundp 'consult--read)
-         (consult--read words
-                        :prompt prompt
-                        :default default
-                        :initial default
-                        :history 'dict-lookup-history
-                        :require-match nil
-                        :sort nil
-                        :category 'dict-word)
-       (completing-read prompt words nil nil default
-                        'dict-lookup-history default)))))
+      (completing-read "Look up: " table nil nil default
+                       'dict-lookup-history default))))
 
 ;; Older versions advised `quick-sdcv--call-process' with these.
 (advice-remove 'quick-sdcv--call-process 'dict-lookup--call-utf-8)
