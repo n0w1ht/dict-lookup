@@ -438,10 +438,11 @@ is non-nil.  WORDS keep their alphabetical order within each group."
                 (t (push word rest))))
         (nconc (nreverse exacts) (nreverse prefixed) (nreverse rest))))))
 
-(defun dict-lookup--read-word ()
+(defun dict-lookup-read-word (&optional initial)
   "Read a headword, offering every dictionary entry for completion.
+Start from INITIAL, else from the region or the word at point.
 Matches equal to the input come first, then those starting with it."
-  (let* ((default (dict-lookup--word-at-point))
+  (let* ((default (or initial (dict-lookup--word-at-point)))
          (words (dict-lookup-headwords))
          (sort (lambda (matches)
                  (dict-lookup--sort-by-match
@@ -551,7 +552,7 @@ Interactively, pick WORD from every headword, starting from the
 region or the word at point.  SEEN, when given, is the form met in
 the text, such as an inflected form whose dictionary form is WORD:
 the sentence around it, and the form itself, go on a saved card."
-  (interactive (list (dict-lookup--read-word)))
+  (interactive (list (dict-lookup-read-word)))
   (when (string-empty-p (string-trim word))
     (user-error "No word given"))
   (let ((context (and (or dict-lookup-save-context dict-lookup-save-source)
