@@ -545,20 +545,22 @@ bytes, which reach sdcv unchanged."
 (advice-add 'quick-sdcv--call-process :around #'dict-lookup--call-process)
 
 ;;;###autoload
-(defun dict-lookup (word)
+(defun dict-lookup (word &optional seen)
   "Look up WORD in the offline dictionaries.
 Interactively, pick WORD from every headword, starting from the
-region or the word at point."
+region or the word at point.  SEEN, when given, is the form met in
+the text, such as an inflected form whose dictionary form is WORD:
+the sentence around it, and the form itself, go on a saved card."
   (interactive (list (dict-lookup--read-word)))
   (when (string-empty-p (string-trim word))
     (user-error "No word given"))
   (let ((context (and (or dict-lookup-save-context dict-lookup-save-source)
-                      (dict-lookup--context-at-point word)))
+                      (dict-lookup--context-at-point (or seen word))))
         (dict-lookup--active t))
     (quick-sdcv-search-input word)
     (when-let* ((buf (get-buffer (quick-sdcv--get-buffer-name word))))
       (with-current-buffer buf
-        (setq-local dict-lookup--query word)
+        (setq-local dict-lookup--query (or seen word))
         (setq-local dict-lookup--context
                     (and dict-lookup-save-context (car context)))
         (setq-local dict-lookup--source
